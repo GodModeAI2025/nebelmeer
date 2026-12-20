@@ -6,6 +6,12 @@ Verstecke deine fünf Schiffe. Lies die Treffer und versenke die gegnerische Flo
 
 [![Titelbild von Nebelmeer](vorschau.jpg)](https://godmodeai2025.github.io/nebelmeer/)
 
+## Ton und Bewegung
+
+Du hörst, ob ein Schuss ins Wasser geht, trifft oder ein Schiff versenkt. Auf dem Startbild bewegen sich Gischt, Lichtreflexe und Rauch.
+
+Der Lautsprecher im Spielmenü schaltet den Ton in diesem Tab ein und aus. Zu Beginn ist er aus. Mit dem Pausensymbol hältst du die Hintergrundanimation an. Bei aktivierter Systemeinstellung „Bewegung reduzieren“ bleibt das Startbild ruhig.
+
 ## Einen Raum eröffnen
 
 1. Wähle **Raum erstellen** und gib deinen Spielnamen ein.

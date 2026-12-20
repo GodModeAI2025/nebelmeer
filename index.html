@@ -69,6 +69,18 @@ a{color:inherit;text-underline-offset:.18em}
   button.primary:not(:disabled):hover{background:var(--strong);filter:brightness(1.09);box-shadow:0 5px 14px #0002}
 }
 button:not(:disabled):active,nav a:active{transition-duration:0s;transform:scale(.966)}
+#art canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#motion .resume, #motion.still .hold,body:not(.welcome) #motion{display:none}
+#motion.still .resume{display:block}
+#motion svg{width:19px;height:19px}
+@media (prefers-reduced-motion:reduce){#art canvas,#motion{display:none}}
+@media(max-width:370px){
+ [data-game] body.welcome header{padding-inline:6px;gap:4px}
+ [data-game] body.welcome header .brand{padding-inline:6px}
+ [data-game] body.welcome header .brand .seal{display:none}
+ [data-game] body.welcome header .players-count{font-size:min(.71rem,3.55vw);letter-spacing:.015em}
+ [data-game=orbit] body.welcome header .players-count{font-size:min(.69rem,3.33vw)}
+}
 #art{position:fixed;inset:0;z-index:-3;pointer-events:none;background-position:center;background-repeat:no-repeat;background-size:cover;background-image:var(--keyart);opacity:.11}
 .welcome #art{opacity:1;position:absolute;min-height:100%}
 [data-game=dame] body:not(.welcome) #art{opacity:.055}
@@ -718,6 +730,12 @@ nav{flex:none}
   <nav aria-label="Spielmenü">
     <button id="leave" data-do="leave" hidden><svg><use href="#home"/></svg><span>Menü</span></button>
     <button data-do="rules" aria-label="Regeln" title="Spielregeln"><svg><use href="#book"/></svg><span>Regeln</span></button>
+    <button id="motion" type="button" aria-label="Hintergrundanimation anhalten" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor">
+        <circle cx="12" cy="12" r="10"/><path class="hold" d="M9.6 8.7v6.6M14.4 8.7v6.6"/>
+        <path class="resume" d="m10 8 6 4-6 4z" fill="currentColor" stroke-width="1"/>
+      </svg>
+    </button>
     <button id="sound" data-do="sound" aria-label="Spielton" aria-pressed="false" title="Ton einschalten"><svg><use href="#mute"/></svg></button>
     <button data-do="check" aria-label="Browser testen und WebMCP" title="Browser testen und WebMCP"><svg><use href="#monitor"/></svg></button>
     <a class="github" href="https://github.com/GodModeAI2025/nebelmeer" target="_blank" rel="noopener noreferrer" aria-label="Nebelmeer auf GitHub (neuer Tab)" title="Projekt auf GitHub"><svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 98 96" fill="currentColor">
@@ -1985,8 +2003,12 @@ function accept(table){
   }
   if(changed||ended)hideSheet();
   const moved=s&&old&&!changed&&old.moves.length!==s.moves.length;
-  if(moved||ended)tone(ended?'win':sea&&s.last?.ship>=0?'hit':orbit?'flight':'move');
-  if(orbit&&s?.roll&&s.roll!==old?.roll)tone('roll');
+  if(moved)tone(s.last.sunk?'sunk':s.last.ship>=0?'hit':'water');
+  if(ended&&!changed){
+    const win=s.end.winner;
+    const shared=room.mode==='shared';
+    tone(win<0?'draw':shared||win===room.seat?'win':'end',moved ? .24 : 0);
+  }
   if(!changed&&s?.draw!=null&&old?.draw==null&&!localOnly()&&s.draw!==room.seat)hideSheet();
   render(ended?'end':changed?'start':moved?'move':'sync');
   if(s&&!s.end){
@@ -2644,7 +2666,7 @@ const Game=(()=>{
 })();
 
 // Dialogs and lobby. No network activity is initiated by viewing an invitation.
-let toastTimer,finishTest,allowAudio=false,synth=null;
+let toastTimer,finishTest;
 const panel=$('#sheet');
 function message(text){
   const toast=$('#toast');
@@ -2684,35 +2706,148 @@ function download(name,data,type){
   link.download=name;document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
-function tone(type){
-  if(!allowAudio||!synth)return;
+// Original game sounds. Build a short stereo buffer only when first requested in this tab.
+// A damped resonator models a struck surface. Filtered noise adds contact, air or water.
+function makeSound(ctx,kind){
+  const hz=32000,tau=2*Math.PI;
+  const seconds=({ping:.70,water:.76,hit:.72,sunk:1.04,win:1.22,end:1})[kind];
+  if(!seconds)return;
+  const input=new Float32Array(Math.ceil(seconds*hz));
+  let seed=427+kind.length;
+  function brush(time,length,attack,level,low,high){
+    const from=Math.round(time*hz),count=Math.min(input.length-from,Math.ceil(length*hz));
+    const a=1-Math.exp(-tau*high/hz),b=1-Math.exp(-tau*low/hz);
+    let fast=0,slow=0;
+    for(let i=0;i<count;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const white=seed/2147483648-1;
+      fast+=a*(white-fast);slow+=b*(white-slow);
+      input[from+i]+=(fast-slow)*level*Math.min(1,i/(attack*hz))*(1-i/count)**3;
+    }
+  }
+  function ring(at,freq,life,level,bend=0,attack=.0015){
+    const from=Math.round(at*hz),count=Math.min(input.length-from,Math.ceil(7*life*hz));
+    const step=tau/hz,fall=Math.exp(-1/(life*hz)),glide=Math.exp(-1/(life*.48*hz));
+    let phase=0;
+    for(let i=0;i<count;i++){
+      phase+=(freq+bend)*step;
+      input[from+i]+=Math.sin(phase)*level*Math.min(1,i/(attack*hz));
+      level*=fall;bend*=glide;
+    }
+  }
+  function bell(at,note,v=1,life=.128){
+    ring(at,note,life,.112*v,2,.007);
+    ring(at,note*2.013,life*.62,.034*v,3,.004);
+    ring(at,note*3.94,life*.23,.013*v,0,.002);
+  }
+  function sonar(t,f,v){
+    ring(t,f,.13,.121*v,7,.011);
+    ring(t,f*2.08,.04,.025*v,2);
+    ring(t+.137,f*.996,.096,.029*v,1,.018);
+  }
+  function splash(t,v){
+    brush(t,.49,.032,.39*v,290,2850);
+    brush(t+.038,.32,.025,.11*v,2650,6100);
+    for(let i=0;i<13;i++){
+      const n=(i*17)%13;
+      ring(t+.04+i*.019,598+n*74,.012+.002*(i%4),.049*v,-300-n*20,.002);
+    }
+    ring(t+.026,201,.046,.128*v,105);
+  }
+  function impact(t,v){
+    brush(t,.28,.003,.48*v,110,1800);
+    brush(t,.081,.001,.22*v,1550,4540);
+    ring(t,66,.095,.193*v,97,.003);
+    ring(t,144,.067,.123*v,71);
+    ring(t,537,.081,.064*v,22);
+    ring(t,1236,.047,.049*v);
+  }
+  switch(kind){
+    case 'ping':sonar(0,880,1);break;
+    case 'water':splash(0,.93);sonar(.19,587.33,.41);break;
+    case 'hit':impact(0,1);splash(.093,.52);break;
+    case 'sunk':impact(0,.95);impact(.153,.73);splash(.238,.78);
+      ring(.18,115,.17,.13,90,.025);sonar(.35,293.66,.61);break;
+    case 'win':[293.66,440,587.33].forEach((f,i)=>sonar(.155*i,f,1));break;
+    case 'end':sonar(0,329.63,.88);sonar(.188,220,1);break;
+  }
+  const buffer=ctx.createBuffer(2,input.length,hz);
+  // Two quiet wall reflections give the sound width. Always fade the tail to zero.
+  for(let c=0;c<2;c++){
+    const dst=buffer.getChannelData(c),early=c?389:277,late=c?1031:1199;
+    for(let i=0;i<input.length;i++){
+      const v=input[i]+.13*(input[i-early]||0)+.061*(input[i-late]||0);
+      dst[i]=.68*Math.tanh(v*1.52)*Math.min(1,(input.length-1-i)/480);
+    }
+  }
+  return buffer;
+}
+let speaker=null,soundRequested=false,soundRevision=0;
+function tone(kind,delay=0){
+  if(!speaker||!speaker.enabled)return;
   try{
-    const notes={win:[392,493.88,587.33,783.99],flight:[392,659.26],hit:[130.81,98],move:[293.66],roll:[330,261,392]};
-    (notes[type]||notes.move).forEach((hz,i)=>{
-      const osc=synth.createOscillator(),gain=synth.createGain(),t=synth.currentTime+.105*i;
-      osc.type=type==='hit'||dame?'triangle':'sine';
-      osc.frequency.value=hz;
-      osc.connect(gain);gain.connect(synth.destination);
-      gain.gain.setValueAtTime(.0001,t);
-      gain.gain.exponentialRampToValueAtTime(.085,t+.009);
-      gain.gain.exponentialRampToValueAtTime(.0001,t+.21);
-      osc.start(t);osc.stop(t+.22);
-    });
-  }catch{}
+    const {ctx,bus,buffers,playing}=speaker;
+    if(ctx.state!=='running')return;
+    if(!buffers.has(kind))buffers.set(kind,makeSound(ctx,kind));
+    const clip=buffers.get(kind);
+    if(!clip)return;
+    const source=ctx.createBufferSource();
+    source.buffer=clip;
+    // Gentle variation independent of the random source used by the game.
+    if(!['win','end','draw','crown','bonus','dock','check'].includes(kind)){
+      source.playbackRate.value=[1,.977,1.015,.989,1.026][speaker.take++%5];
+    }
+    source.connect(bus);
+    source.onended=()=>{playing.delete(source);source.disconnect()};
+    source.start(ctx.currentTime+delay);
+    playing.add(source);
+  }catch{soundOff();message('Spielton unterbrochen. Versuche ihn noch einmal einzuschalten.')}
+}
+function setSpeaker(on){
+  const control=$('#sound');
+  control.setAttribute('aria-pressed',String(on));
+  control.title=on?'Ton ausschalten':'Ton einschalten';
+  control.innerHTML=icon(on?'speaker':'mute');
+}
+function soundOff(){
+  soundRequested=false;soundRevision++;
+  setSpeaker(false);
+  if(!speaker)return;
+  const {ctx,bus,playing}=speaker;
+  speaker.enabled=false;
+  bus.gain.cancelScheduledValues(ctx.currentTime);
+  bus.gain.setTargetAtTime(0,ctx.currentTime,.002);
+  for(const node of playing)try{node.stop(ctx.currentTime+.012)}catch{}
+  playing.clear();
+  const version=soundRevision;
+  setTimeout(()=>{
+    if(version===soundRevision&&ctx.state==='running')ctx.suspend().catch(()=>{});
+  },60);
 }
 async function toggleSound(){
-  const control=$('#sound');
+  if(soundRequested){soundOff();message('Spielton aus');return}
+  soundRequested=true;
+  const revision=++soundRevision;
+  let timer;
   try{
-    if(!allowAudio){
-      synth??=new AudioContext();await synth.resume();
+    if(!speaker||speaker.ctx.state==='closed'){
+      const ctx=new (window.AudioContext||window.webkitAudioContext)();
+      const bus=ctx.createGain();bus.connect(ctx.destination);
+      speaker={ctx,bus,enabled:false,buffers:new Map(),playing:new Set(),take:0};
     }
-    allowAudio=!allowAudio;
-    control.setAttribute('aria-pressed',String(allowAudio));
-    control.title=allowAudio?'Ton ausschalten':'Ton einschalten';
-    control.innerHTML=icon(allowAudio?'speaker':'mute');
-    tone('move');
-    message(allowAudio?'Spielton an':'Spielton aus');
-  }catch{message('Der Browser erlaubt gerade keine Tonausgabe.')}
+    const {ctx,bus}=speaker;
+    await Promise.race([ctx.resume(),new Promise((_,no)=>{timer=setTimeout(no,2000)})]);
+    if(revision!==soundRevision)return;
+    if(ctx.state!=='running')throw Error('audio');
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setValueAtTime(1,ctx.currentTime);
+    speaker.enabled=true;
+    setSpeaker(true);
+    message('Spielton an');
+    tone('ping');
+  }catch{
+    if(revision===soundRevision){soundOff();message('Der Browser erlaubt gerade keine Tonausgabe.')}
+  }finally{clearTimeout(timer)}
 }
 function manual(){
   const guide=[["Fünf Schiffe verstecken", "Stelle Schiffe mit 5, 4, 3, 3 und 2 Feldern waagerecht oder senkrecht auf. Sie dürfen sich berühren, aber kein Feld teilen. Wähle ein Schiff und ein neues Startfeld, ziehe es oder drehe es. „Flotte bereit“ schließt deine Aufstellung ab."], ["Abwechselnd feuern", "Nord beginnt. Jeder Schuss verbraucht einen Zug, auch ein Treffer. Auf der Zielkarte steht ein Punkt für Wasser, ein Kreuz für einen Treffer. Vollständig getroffene Schiffe gelten als versenkt. Wer zuerst alle 17 Felder der anderen Flotte trifft, gewinnt."], ["Zwei Karten", "Wechsle mit „Meine Flotte“ oder über die kleine Karte die Ansicht. Zum Schießen nutze die Zielkarte. Am selben Gerät verhindert ein Übergabebildschirm, dass du die andere Flotte siehst."], ["Online im Nebel", "Die Aufstellung bleibt im eigenen Browser. Beide Seiten bestätigen die Felder vorab mit verdeckten Prüfwerten. Nach einem Schuss wird nur das beschossene Feld aufgedeckt. Halte den Tab geöffnet, auch wenn du gerade nicht am Zug bist."]];
@@ -3032,6 +3167,7 @@ registerTool();openInvite();
   </div>
   <div class="src-scroll" role="region" aria-label="Quellenverzeichnis" tabindex="0">
     <p>Die folgenden Lizenzen gelten jeweils für die genannten Teile von Nebelmeer.</p>
+    <p>Startanimation und Spielklänge sind eigene Arbeiten. Die Grafik entsteht mit Canvas 2D, die Klänge mit Web Audio. Dafür sind keine fremden Tonaufnahmen, Musikstücke oder Animationsbibliotheken eingebunden.</p>
     <h3>Enthaltene Quellen</h3>
     <p><a href="https://fontsource.org/fonts/barlow-condensed" target="_blank" rel="noopener noreferrer">@fontsource/barlow-condensed 5.3.1</a> · OFL-1.1<br>Lokal eingebettete Schrift im Format WOFF2, lateinischer Zeichensatz.</p>
     <p><a href="https://fontsource.org/fonts/manrope" target="_blank" rel="noopener noreferrer">@fontsource-variable/manrope 5.3.2</a> · OFL-1.1<br>Lokal eingebettete Schrift im Format WOFF2, lateinischer Zeichensatz.</p>
@@ -3567,6 +3703,108 @@ CAA=
       }
     });
   }
+})();
+</script>
+<script>
+// A transparent layer in the illustration's own coordinates. No network, audio or game state.
+(()=>{
+  const art=document.getElementById('art'),control=document.getElementById('motion');
+  const media=matchMedia('(prefers-reduced-motion: reduce)');
+  const canvas=document.createElement('canvas');
+  let ctx;
+  try{ctx=canvas.getContext('2d')}catch{return}
+  if(!ctx)return;
+  art.append(canvas);
+  let frame=0,previous=0,time=0,paused=false,scale=1;
+  let seed=812;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const cycle=(t,p)=>((t%p)+p)%p/p;
+  const tau=Math.PI*2;
+  const unit=()=>Math.max(1,.7/scale);
+  // Spray at the bow follows short ballistic arcs. Thin bands pick up the sunset on the water.
+  const spray=Array.from({length:67},()=>({
+    phase:rand(),x:835+rand()*172,y:624+rand()*30,side:rand()*186-62,
+    up:92+rand()*209,size:.85+rand()*1.75,travel:1.04+rand()*.65
+  }));
+  const ribbons=Array.from({length:27},()=>({
+    phase:rand(),x:1080+rand()*558,y:673+rand()*129,span:9+rand()*48
+  }));
+  function paint(t){
+    for(const [x,y] of [[1259,364],[1340,405]]){
+      for(let j=0;j<12;j++){
+        const s=cycle(t+j*.57,6.84);
+        const dx=x+142*s*s+Math.sin(7*s+t)*9*s;
+        const dy=y-97*s+6*Math.cos(8*s-t)*s;
+        const cloud=ctx.createRadialGradient(dx,dy,0,dx,dy,22+47*s);
+        cloud.addColorStop(0,'#2d4051');cloud.addColorStop(1,'#2d405100');
+        ctx.fillStyle=cloud;ctx.globalAlpha=.074*(1-s)*Math.min(1,s*10);
+        ctx.fillRect(dx-70,dy-70,140,140);
+      }
+    }
+    ctx.lineCap='round';ctx.strokeStyle='#ffe2a5';
+    for(const {phase,x,y,span} of ribbons){
+      const f=cycle(t+phase*3.1,3.1),a=Math.sin(f*Math.PI);
+      const ox=x-24*f,oy=y+6*Math.sin(f*tau+x);
+      ctx.globalAlpha=.55*a**3;ctx.lineWidth=1.85*unit();
+      ctx.beginPath();ctx.moveTo(ox,oy);ctx.quadraticCurveTo(ox+span*.43,oy,ox+span*a,oy-span*.22*a);ctx.stroke();
+    }
+    ctx.fillStyle='#ffedcd';
+    for(const p of spray){
+      const f=cycle(t/p.travel+p.phase,1);
+      const x=p.x+p.side*f+6*f*f,y=p.y-p.up*f+308*f*f;
+      ctx.globalAlpha=.83*Math.sin(f*Math.PI)**1.5;
+      ctx.beginPath();ctx.ellipse(x,y,p.size*unit(),p.size*unit()*(1.45-f*.4),-p.side/90,0,tau);ctx.fill();
+    }
+  }
+  function resize(){
+    const w=art.clientWidth,h=art.clientHeight;
+    if(!w||!h)return;
+    const css=getComputedStyle(art);
+    const [sx,sy]=css.backgroundSize.split(' ');
+    const width=1672,height=941;
+    scale=sx==='cover'?Math.max(w/width,h/height):
+      sx==='auto'?parseFloat(sy)*h/(100*height):parseFloat(sx)*w/(100*width);
+    const x=(w-width*scale)*parseFloat(css.backgroundPositionX)/100;
+    const y=(h-height*scale)*parseFloat(css.backgroundPositionY)/100;
+    const ratio=Math.min(devicePixelRatio||1,2,1920/w,1440/h);
+    canvas.width=Math.ceil(w*ratio);canvas.height=Math.ceil(h*ratio);
+    ctx.setTransform(scale*ratio,0,0,scale*ratio,x*ratio,y*ratio);
+  }
+  function draw(now){
+    if(!previous||now-previous>=38){
+      if(previous)time+=Math.min(.1,(now-previous)/1000);
+      previous=now;
+      ctx.save();ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.restore();
+      paint(time);
+    }
+    frame=requestAnimationFrame(draw);
+  }
+  function sync(){
+    const menu=document.body.classList.contains('welcome');
+    const on=menu&&!media.matches&&!paused;
+    control.hidden=!menu||media.matches;
+    control.title=on?'Hintergrundanimation anhalten':'Hintergrundanimation starten';
+    control.setAttribute('aria-label',control.title);
+    control.classList.toggle('still',paused);
+    const active=on&&!document.hidden&&!document.querySelector('dialog[open]');
+    canvas.hidden=!active;
+    if(!active){
+      cancelAnimationFrame(frame);frame=0;previous=0;
+      if(canvas.width!==1)canvas.width=canvas.height=1;
+    }else if(!frame){
+      resize();frame=requestAnimationFrame(draw);
+    }
+  }
+  control.addEventListener('click',()=>{paused=!paused;sync()});
+  document.addEventListener('visibilitychange',sync);
+  media.addEventListener('change',sync);
+  const observer=new MutationObserver(sync);
+  observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+  document.querySelectorAll('dialog').forEach(el=>observer.observe(el,{attributes:true,attributeFilter:['open']}));
+  const adapt=()=>{if(frame)resize()};
+  if(window.ResizeObserver)new ResizeObserver(adapt).observe(art);
+  window.addEventListener('resize',adapt,{passive:true});
+  sync();
 })();
 </script>
 </body>

@@ -15,6 +15,7 @@ const origin='https://godmodeai2025.github.io/'+slug+'/';
 const url=pages?origin:pathToFileURL(file).href;
 const sha256=require('node:crypto').createHash('sha256').update(bytes).digest('hex');
 const engine=flags.has('--webkit')?webkit:chromium;
+let guestBrowser;
 const seats=kind==='orbit'?4:2;
 const broker=new Map();
 const errors=[],attempts=[];
@@ -28,6 +29,7 @@ const confirm=async(pg,selector,part)=>{
 const table=[];
 const all=(selector,text)=>Promise.all(table.map(pg=>confirm(pg,selector,text)));
 async function open(browser,seat){
+  if(seat>0&&guestBrowser)browser=guestBrowser;
   const ctx=await browser.newContext({viewport:seat%2?{width:390,height:844}:{width:1280,height:890},isMobile:!!(seat%2),hasTouch:!!(seat%2),reducedMotion:'reduce'});
   if(!external){
     await ctx.routeWebSocket(/^wss:\/\/0\.peerjs\.com\//,ws=>{
@@ -100,6 +102,10 @@ async function run(browser){
   await button(host,'start');
   await Promise.all(table.map(pg=>pg.waitForSelector('#fields [data-cell]')));
   const guest=table[1];
+  const seatEngines=table.map(p=>p.context().browser().browserType().name());
+  assert.equal(seatEngines.length,seats);
+  for(const name of seatEngines.slice(1))assert.equal(name!==seatEngines[0],flags.has('--mixed'));
+  console.log(JSON.stringify({seatEngines,guestRelease:(guestBrowser||browser).version()}));
   if(flags.has('--recover')){
     const proof=await require('./recovery.cjs').exercise({table,cell,button,confirm,all,host,guest,flags,relay,code,url,slug,kind,engine,bytes});
     assert.deepEqual(errors,[]);
@@ -170,7 +176,11 @@ async function run(browser){
 }
 (async()=>{
   const browser=await engine.launch(engine===chromium&&process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
-  try{await run(browser)}finally{await browser.close()}
+  try{
+    if(flags.has('--mixed'))guestBrowser=engine===chromium?await webkit.launch():
+      await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+    await run(browser);
+  }finally{await guestBrowser?.close();await browser.close()}
 })().catch(err=>{
   // Do not write live room codes to logs.
   console.error(String(err.message).replace(/(?:OR|DD|NM|SC)-[a-z0-9-]+/ig,'[Raum]'));
