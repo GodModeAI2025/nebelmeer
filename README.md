@@ -41,10 +41,26 @@ Wechsle mit „Meine Flotte“ oder über die kleine Karte die Ansicht. Zum Schi
 
 Die Aufstellung bleibt im eigenen Browser. Beide Seiten bestätigen die Felder vorab mit verdeckten Prüfwerten. Nach einem Schuss wird nur das beschossene Feld aufgedeckt. Halte den Tab geöffnet, auch wenn du gerade nicht am Zug bist.
 
+## Nach einem Tab-Absturz
+
+1. Der Host öffnet dieselbe Seite im selben Browserprofil. Bei der heruntergeladenen Datei verwende den ursprünglichen Speicherort.
+2. Unter **Partie fortsetzen** oder **Gesicherte Partien** wählt der Host die passende Sicherung und dann **Fortsetzen**. Das funktioniert auch im lokalen Spiel.
+3. Im Direktspiel gilt die bisherige Einladung weiter. Bei Relay teilt der Host den neuen Link über **Raum**. Die Gäste verwenden **Mit Code beitreten** in ihren bisherigen Tabs. Eigene TURN-Zugangsdaten gibst du bei Bedarf erneut ein.
+
+Ab Spielbeginn speichert der Host bestätigte Stände in der lokalen IndexedDB. Der Warteraum und eine gerade erst ausgewählte Aktion gehören nicht dazu. Bei einem Speicherfehler beachte den Hinweis auf dem Bildschirm. Solange dein Browser die Partie nur im Arbeitsspeicher hält, gibt es keine Absturzsicherung.
+
+Im Onlinespiel enthält die Host-Sicherung nur die eigene festgelegte Flotte und die öffentlichen Informationen über die Gegenseite. Der Gast muss seinen bisherigen Tab mit seiner eigenen Aufstellung behalten. Beim Spiel am selben Gerät liegen beide Flotten auf diesem Gerät.
+
+Die Sicherung enthält Spielnamen, Spielstand und die reservierten Plätze. Wer das Browserprofil nutzen kann, kann die Partie aufrufen. **Zum Menü** mit bestätigtem Verlassen beendet die Partie und entfernt ihre Sicherung. Einzelne gespeicherte Partien lassen sich nach Rückfrage löschen. Löschen der Website-Daten oder Verlust des Geräts kann alle Stände entfernen. Es gibt keine Sicherung auf einem Server.
+
 ## Verbindung und Datenschutz
 
-Wenn die Verbindung ausfällt, pausiert die Runde. Der Gast kann im selben Tab erneut verbinden oder mit derselben Einladung zurückkehren. Bleibt ein Platz leer, kann der Host die Runde beenden und den Warteraum neu öffnen. Wird der Host-Tab geschlossen oder neu geladen, endet der Raum. Die Partie wird nicht dauerhaft gespeichert.
+Wenn die Verbindung ausfällt, pausiert die Runde. Der Gast kann im selben Tab erneut verbinden oder mit derselben Einladung zurückkehren. Bleibt ein Platz leer, kann der Host die Runde beenden und den Warteraum neu öffnen. Ein geschlossener Host-Tab unterbricht die Verbindung. Anschließend kann der Host die gesicherte Partie fortsetzen.
 
 Im Menü **Browser testen** kannst du Grafik und lokale Datenübertragung prüfen. Ob die Geräte in zwei verschiedenen Netzen einander erreichen, zeigt erst die gemeinsame Partie.
 
 [Technik, Grenzen und WebMCP](docs/ARCHITEKTUR.md) · [Prüfungen ausführen](docs/TESTS.md) · [Hinweise zu eingebetteten Komponenten](THIRD_PARTY.txt)
+
+## Quellen und Lizenzen
+
+Über **Quellen & Lizenzen** findest du die Lizenztexte auch in der heruntergeladenen HTML-Datei. Das [Quellenverzeichnis](docs/QUELLEN.md) trennt eingebettete Bestandteile, Referenzen, Dienste und Prüfwerkzeuge. Die [Testanleitung](docs/TESTS.md) erklärt die Prüfungen zur Wiederherstellung und zur Offline-Ansicht.
