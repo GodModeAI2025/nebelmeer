@@ -64,3 +64,18 @@ Die beiden folgenden Läufe öffnen die Offline-Ansicht mit Touch beziehungsweis
 node tests/licenses.cjs chromium
 node tests/licenses.cjs webkit
 ```
+
+## Startbild und Klänge
+
+Diese Programme akzeptieren zusätzlich `--pages` für die veröffentlichte Fassung. Sie vergleichen die HTML-Datei vor dem Test mit dem lokalen Stand.
+
+```sh
+node tests/welcome.cjs chromium
+node tests/welcome.cjs webkit
+node tests/sound.cjs chromium
+node tests/sound.cjs webkit
+```
+
+Der Startbildtest misst veränderte Bildpunkte, Tab- und Touchbedienung sowie das Anhalten in Dialogen, im Spiel und bei Bewegungsreduktion. Der Klangtest prüft alle erzeugten Stereopuffer, misst das Signal bei echten Spielaktionen vor der Audioausgabe und prüft das Stummschalten. Physische Lautsprecher sind damit nicht geprüft.
+
+`node tests/multiplayer.cjs --mixed` spielt mit Chromium als Host und WebKit als Gast. Die umgekehrte Rollenverteilung erfordert zusätzlich `--webkit`. Der Test vergleicht die tatsächlich verwendeten Browser. Ohne `--direct` oder `--relay` bleibt die Vermittlung lokal.
