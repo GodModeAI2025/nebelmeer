@@ -428,6 +428,8 @@ button.square.draggable{cursor:grab;touch-action:none}
 button.square.dragging .man{opacity:.41}
 .man,.vessel,.ghost{pointer-events:none;user-select:none;-webkit-user-select:none}
 .man{position:absolute;display:block;width:94%;height:94%;overflow:visible}
+.ghost[data-fits=true]{outline:3px solid #65ffd3;background:#165e5480}
+.ghost[data-fits=false]{outline:3px dashed #ffbb88;background:#921f29a6}
 .ghost{position:fixed!important;opacity:.94;filter:drop-shadow(0 5px 5px #0006);margin:0}
 [data-game=chess] .surface{background:conic-gradient(#2c5948 25%,#eddcb6 0 50%,#2c5948 0 75%,#eddcb6 0) 0 0/25% 25%;box-shadow:0 0 0 1px #a18b62}
 [data-game=chess] .plate{background:linear-gradient(112deg,#0e2d27,#223e2d 14%,#0b211c 71%,#264736);box-shadow:inset 0 0 0 2px #14271f,inset 0 0 0 3px #907b4c,0 5px 0 #092820,0 13px 22px #5935093d}
@@ -476,10 +478,11 @@ button.square.dragging .man{opacity:.41}
 [data-game=sea] .square,[data-game=sea] .square:not(:disabled):hover{border-right:1px solid #b1ebed54;border-bottom:1px solid #b1ebed54}
 [data-game=sea] .square.aim{cursor:crosshair}
 [data-game=sea] .square.impact{background:#ffde9a35;outline:2px solid #ffc883;outline-offset:-3px}
-[data-game=sea] .aim:hover{background:#73e8e94a}
+[data-game=sea] .aim:is(:hover,:focus-visible):after{content:attr(data-coord);position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;background:#082f46ed;color:#c3ffed;border:2px solid #86ffe8;border-radius:50%;font-weight:800;font-size:clamp(10px,3.2cqw,26px)}
+[data-game=sea] .aim:is(:hover,:focus-visible){background:#73e8e94a}
 [data-game=sea] .square i{position:absolute;z-index:3;pointer-events:none;border-radius:50%}
 [data-game=sea] .miss i{width:24%;height:24%;background:#c9ebef;box-shadow:0 0 0 1.4cqw #a6d9fc18}
-[data-game=sea] .hit i{width:66%;height:66%;display:flex;align-items:center;justify-content:center;background:#ff7217;color:#241114;box-shadow:0 0 0 1px #722700,0 0 14px #f94a2d8a;font:870 6cqw/1 Arial,sans-serif}
+[data-game=sea] .hit i{width:66%;height:66%;display:flex;align-items:center;justify-content:center;background:radial-gradient(#ffe8ab,#ff922e 54%,#ed460d);color:#241114;box-shadow:0 0 0 1px #722700,0 0 14px #f94a2d8a;font:870 6cqw/1 Arial,sans-serif}
 [data-game=sea] .sank i{background:#a02016;color:#fff4c2;box-shadow:0 0 0 1px #ffd9a1}
 #boardLabel{display:flex;align-items:center;justify-content:space-between;font-size:.95rem;gap:8px;flex-wrap:wrap}
 #boardLabel>span{display:inline-flex;align-items:center;font-weight:840;gap:8px}
@@ -488,6 +491,7 @@ button.square.dragging .man{opacity:.41}
 .maps button{flex:1;background:none;border-color:transparent;padding:7px;gap:6px;min-height:44px}
 .maps button[aria-pressed=true]{background:#b4eae6;color:#052631}
 .maps svg{width:19px;height:19px}
+.vessel:not(.ghost,.gone):before{content:"";position:absolute;inset:7% -2%;border-radius:50%;background:#c1fff933;box-shadow:0 0 .8cqw #73eff982,inset 0 0 .52cqw #cefff9;z-index:-1}
 .vessel{position:absolute;filter:drop-shadow(0 .55cqw .47cqw #011a23bc);border-radius:1.55cqw}
 .vessel.chosen{z-index:2;background:#fdb04469;outline:.43cqw solid #ffbc73;outline-offset:-.3cqw}
 .vessel.gone{opacity:.42}
@@ -2236,7 +2240,11 @@ const Surface=(()=>{
       float ripples=fb(wave+vec2(swell*3.,swell*6.));
       float crest=pow(max(0.,1.-abs(2.*ripples-1.)),15.);
       c=mix(vec3(.016,.14,.20),vec3(.014,.43,.48),.17+.46*swell+.29*ripples);
-      c+=vec3(.019,.065,.067)*crest;
+      // Tiefenlinien und Lichtkämme nutzen dieselben Wellen wie das Wasser.
+      float contour=1.-smoothstep(.01,.08,abs(fract(swell*7.)-.5));
+      float glint=pow(max(0.,1.-abs(uv.x+.31*uv.y-.64)),4.);
+      c+=vec3(.06,.17,.16)*crest*(.54+glint*1.3);
+      c+=vec3(.009,.039,.041)*(contour+.85*glint)-.15*r*r;
       c+=.026*grit-.053*r;
       c+=.039*(1.-smoothstep(.0,.001,abs(fract(r*7.)-.5)));
       paint=vec4(c,1.);
@@ -2483,6 +2491,7 @@ fields.addEventListener('keydown',e=>{
   const map={ArrowLeft:at-1,ArrowRight:at+1,ArrowDown:at+cols,ArrowUp:at-cols,Home:0,End:cells.length-1};
   if(!(e.key in map))return;
   e.preventDefault();
+  if(e.key==='ArrowLeft'&&at%cols===0||e.key==='ArrowRight'&&at%cols===cols-1)return;
   const next=cells[map[e.key]];
   if(next){focusHere(next);next.focus()}
 });
@@ -2512,6 +2521,10 @@ fields.addEventListener('pointermove',e=>{
     document.body.append(ghost);drag.el.classList.add('dragging');
     fields.setPointerCapture(e.pointerId);
   }
+  const to=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]')?.dataset.cell;
+  if(to!==drag.to||!ghost.dataset.fits){
+    drag.to=to;ghost.dataset.fits=String(to!==undefined&&Game.fits(drag.from,+to));
+  }
   ghost.style.translate=`${e.clientX-drag.x}px ${e.clientY-drag.y}px`;
 });
 document.addEventListener('pointerup',e=>{
@@ -2523,7 +2536,8 @@ document.addEventListener('pointerup',e=>{
   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');
   if(target&&from!==target.dataset.cell){focusHere(target);Game.drop(from,target.dataset.cell)}
 });
-window.addEventListener('pointercancel',clearDrag);
+window.addEventListener('pointercancel',e=>{if(e.pointerId===drag?.id)clearDrag()});
+fields.addEventListener('lostpointercapture',e=>{if(e.target===fields&&e.pointerId===drag?.id)clearDrag()});
 window.addEventListener('blur',clearDrag);
 
 const palette=[['#9be9e5','#042b32'],['#ffac72','#062630']];
@@ -2562,16 +2576,25 @@ const Game=(()=>{
     return own?'Deine Flotte':'Du bist am Zug';
   }
   function hint(s,id){
-    if(!s.ready[id])return 'Ziehe Schiffe oder wähle ein Schiff und sein neues Startfeld.';
+    if(!s.ready[id])return Rules.names[pick]+' · '+Rules.sizes[pick]+' Felder. Ziehe das Schiff oder tippe sein Startfeld an.';
     if(!s.ready.every(Boolean))return 'Warte, bis die andere Flotte bereit ist.';
     if(s.pending)return 'Das angefragte Feld wird geprüft.';
     if(s.turn!==id)return 'Du kannst zwischen den beiden Karten wechseln.';
     return own?'Wechsle zur Zielkarte, um zu feuern.':'Tippe auf ein unbekanntes Feld, um zu feuern.';
   }
+  function placement(j,start,vertical){
+    const next=fleet.slice();
+    next[j]=Rules.line(start,vertical,Rules.sizes[j]);
+    return Rules.valid(next)?next:null;
+  }
+  function shift(from,to){
+    const j=shipAt(+from),l=fleet[j],v=l[1]-l[0]===10,offset=l.indexOf(+from);
+    const outside=(v?Math.floor(to/10):to%10)<offset;
+    return [j,outside?-1:to-offset*(v?10:1),v];
+  }
   function move(j,start,vertical,notify=true){
-    const l=Rules.line(start,vertical,Rules.sizes[j]);
-    const next=fleet.slice();next[j]=l;
-    if(!l||!Rules.valid(next)){
+    const next=placement(j,start,vertical);
+    if(!next){
       if(notify)message('Dort ist zu wenig Platz. Das Schiff darf kein anderes überdecken.');
       return false;
     }
@@ -2611,7 +2634,7 @@ const Game=(()=>{
       const name=hit?(sunk.includes(v)?Rules.names[v]+' versenkt':'Treffer'):v===-1?'Fehlschuss':mine?here:'unbekannt';
       const recent=s.last?.at===at&&s.last.by===(mine?1-id:id);
       const classes=[hit?'hit':v===-1?'miss':'',recent?'impact':'',j>=0&&setup?'draggable':'',sunk.includes(v)?'sank':'',!mine&&v===undefined&&isTurn()?'aim':''].join(' ');
-      return gridCell(at,Rules.coord(at)+' · '+name,hit?'<i aria-hidden="true">×</i>':v===-1?'<i aria-hidden="true"></i>':'',classes);
+      return gridCell(at,Rules.coord(at)+' · '+name,hit?'<i aria-hidden="true">×</i>':v===-1?'<i aria-hidden="true"></i>':'',classes,'data-coord="'+Rules.coord(at)+'"');
     }).join('');
     return cells+nodes.join('');
   }
@@ -2654,11 +2677,8 @@ const Game=(()=>{
     value:(s,i)=>!s.ready.every(Boolean)?s.ready[i]?'Bereit':'Aufstellung':(5-s.sunk[1-i].length)+' von 5 übrig',
     drag:i=>deploying()&&shipAt(+i)>=0,
     source:i=>$('#fields [data-ship="'+shipAt(+i)+'"]'),
-    drop:(from,to)=>{
-      const j=shipAt(+from),l=fleet[j],v=l[1]-l[0]===10,offset=l.indexOf(+from);
-      if(!v&&Number(to)%10<offset||v&&Math.floor(to/10)<offset)return message('Das Schiff muss auf der Karte bleiben.');
-      move(j,+to-offset*(v?10:1),v);
-    },
+    fits:(from,to)=>!!placement(...shift(from,to)),
+    drop:(from,to)=>move(...shift(from,to)),
     animate:s=>{
       const el=$('.impact i');
       if(el?.animate)el.animate([{scale:'1.8',opacity:.25},{scale:'1',opacity:1}],{duration:340});

@@ -2,6 +2,8 @@
 
 Verstecke deine fünf Schiffe. Lies die Treffer und versenke die gegnerische Flotte.
 
+[**Spielszene als GIF** · 3,9 s](bilder/spiel.gif) · [Vorher und nachher](PROMPT.md#bildvergleich) · [Steuerung](PROMPT.md#bedienung) · [Architektur](docs/ARCHITEKTUR.md)
+
 **[Jetzt im Browser spielen](https://godmodeai2025.github.io/nebelmeer/)** · Für zwei Personen einschließlich Host
 
 [![Titelbild von Nebelmeer](vorschau.jpg)](https://godmodeai2025.github.io/nebelmeer/)

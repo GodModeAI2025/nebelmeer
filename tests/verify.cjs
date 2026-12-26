@@ -87,12 +87,21 @@ async function profile(browser,width,height,withoutGPU){
     assert.notEqual(await p.evaluate(()=>document.activeElement.dataset.cell),start);
     await p.keyboard.press('ArrowLeft');
     assert.equal(await p.evaluate(()=>document.activeElement.dataset.cell),start);
-    await p.keyboard.press('Tab');
+    await control(cell(9)).focus();await p.keyboard.press('ArrowRight');
+    assert.equal(await p.evaluate(()=>document.activeElement.dataset.cell),'9');
+    await first.focus();await p.keyboard.press('Tab');
     assert.equal(await p.evaluate(()=>document.activeElement.hasAttribute('data-cell')),false);
     await action('restart');await esc();await shows('#match');
     await action('restart');await action('confirm');await shows('#match');
     await press('#leave');await action('close','#inside');await shows('#match');
     assert.equal(await p.locator('.vessel').count(),5);
+    if(!mobile){
+      const a=await control('[data-cell][aria-label*="Träger"]').boundingBox(),d=await control(cell(99)).boundingBox();
+      await p.mouse.move(a.x+a.width/2,a.y+a.height/2);await p.mouse.down();
+      await p.mouse.move(a.x+a.width/2+8,a.y+a.height/2);await shows('.ghost[data-fits=true]');
+      await p.mouse.move(d.x+d.width/2,d.y+d.height/2);await shows('.ghost[data-fits=false]');
+      await p.mouse.up();assert.equal(await p.locator('.ghost').count(),0);
+    }
     await press('[data-do=selectship][data-key="4"]');await shows('[data-ship="4"].chosen');
     await action('rotate');await action('random');await shows('[data-ship="0"].chosen');
     const fleets=[];
