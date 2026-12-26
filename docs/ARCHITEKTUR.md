@@ -36,6 +36,8 @@ Die Sicherung enthält vertrauliche Raum- und Sitzdaten. Ein Browserprofil ist e
 
 ## Grafik und Steuerung · 26. Dezember 2026
 
+Einladung und Projektlink bleiben in beiden Drehrichtungen erreichbar. Safari grenzt die Breite direkt auf den sicheren Bereich ein. Bei der Prüfung im iPhone-Simulator blieben dadurch 734 von 852 CSS-Pixeln für die Seite. Die Größenregeln gehen von dieser nutzbaren Breite aus.
+
 HTML-Schaltflächen halten den Tastaturfokus auf dem Brett. Die Vorschau liest den Regelzustand und ändert ihn erst bei einer bestätigten Aktion. Der Hintergrund bleibt von der Trefferfläche getrennt.
 
 Vor dem Ablegen zählt die gesamte Schiffslänge. Der Umriss zeigt die belegten Felder und die Schusswahl erhält ein Fadenkreuz. Keine Vorschau verrät die gegnerische Aufstellung.

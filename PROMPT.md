@@ -16,6 +16,8 @@ Tiefenlinien laufen in der Richtung der Wellen. Ein schmaler Schatten fasst jede
 
 ## Wiederholbare Prüfung
 
+Prüfe auch das Querformat mit der Safari-Leiste und dem Displayausschnitt auf beiden Seiten. Einladung und Projektlink bleiben in beiden Drehrichtungen erreichbar.
+
 Ein Schiff an den Rand ziehen, außerhalb abbrechen und drehen. Beide Flotten bestätigen, je einen Schuss abgeben und die Ansichten für Angriff und Verteidigung wechseln.
 
 Mit eingerichteter Testumgebung laufen `node tests/verify.cjs chromium`, `node tests/verify.cjs webkit`, `node tests/multiplayer.cjs`. Die [Architektur](docs/ARCHITEKTUR.md) nennt die verwendeten Bausteine und die Grenzen der Prüfung.
